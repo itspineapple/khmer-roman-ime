@@ -40,6 +40,15 @@ int main(int argc, char **argv) {
         for (auto &t : c) std::printf(" [%s]", t.c_str());
         std::printf("\n");
     }
+    // Numbers: as typed, then Khmer digits; in a phrase the top result also comes with Khmer digits.
+    const bool numOk = khmer::convert(dec, "10:30") == std::vector<std::string>{"10:30", "១០:៣០"};
+    c = khmer::convert(dec, "knhom mean 5 nak");
+    if (!numOk || c.size() < 2 || c[1].find("៥") == std::string::npos) {
+        ++failures;
+        std::printf("MISMATCH numbers:");
+        for (auto &t : c) std::printf(" [%s]", t.c_str());
+        std::printf("\n");
+    }
     std::printf(failures ? "%d failure(s)\n" : "all match\n", failures);
     return failures ? 1 : 0;
 }

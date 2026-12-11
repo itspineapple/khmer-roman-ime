@@ -64,10 +64,11 @@ public:
         const bool letter = (sym >= FcitxKey_a && sym <= FcitxKey_z) || (sym >= FcitxKey_A && sym <= FcitxKey_Z);
         const bool digit = sym >= FcitxKey_0 && sym <= FcitxKey_9;
 
-        const bool extender = digit || sym == FcitxKey_space || sym == FcitxKey_period || sym == FcitxKey_colon;
+        const bool extender = sym == FcitxKey_space || sym == FcitxKey_period || sym == FcitxKey_colon;
 
-        // A phrase starts at a letter; digits, spaces and . : only extend one (the model turns . : into ។ ៖).
-        if (plain && (letter || (!typed.empty() && extender))) {
+        // A phrase starts at a letter or digit (123 -> 123 / ១២៣); spaces and . : only extend one
+        // (the model turns . : into ។ ៖).
+        if (plain && (letter || digit || (!typed.empty() && extender))) {
             typed += static_cast<char>(sym);
             update(ic);
             return event.filterAndAccept();

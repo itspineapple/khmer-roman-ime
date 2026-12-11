@@ -6,6 +6,7 @@
 #include <onnxruntime_cxx_api.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <fstream>
 #include <iterator>
@@ -233,7 +234,26 @@ std::vector<std::pair<std::string, double>> SamdeiDecoder::beam(const std::strin
     return out;
 }
 
+// 0-9 -> ០-៩ (U+17E0..U+17E9); the model never emits Khmer digits, so this is a plain swap.
+static std::string khmerDigits(const std::string &s) {
+    std::string out;
+    for (char c : s) {
+        if (c >= '0' && c <= '9') out += {'\xE1', '\x9F', static_cast<char>('\xA0' + (c - '0'))};
+        else out += c;
+    }
+    return out;
+}
+
 std::vector<std::string> convert(SamdeiDecoder &decoder, const std::string &typed, size_t maxCandidates) {
+    const auto first = typed.find_first_not_of(' '), last = typed.find_last_not_of(' ');
+    if (first == std::string::npos) return {};
+    const std::string raw = typed.substr(first, last - first + 1);
+    // A bare number (10, 3.5, 10:30): the digits as typed, then in Khmer digits. No model.
+    if (std::none_of(raw.begin(), raw.end(), [](char c) { return std::isalpha(static_cast<unsigned char>(c)); })) {
+        const auto kh = khmerDigits(raw);
+        return kh == raw ? std::vector<std::string>{raw} : std::vector<std::string>{raw, kh};
+    }
+
     std::vector<std::string> words;
     size_t i = 0;
     while (i < typed.size()) {
@@ -251,11 +271,10 @@ std::vector<std::string> convert(SamdeiDecoder &decoder, const std::string &type
     }
     std::string prefix;
     for (size_t p = 0; p + 1 < pieces.size(); ++p) prefix += decoder.beam(pieces[p], 1).at(0).first + " ";
-    const auto first = typed.find_first_not_of(' '), last = typed.find_last_not_of(' ');
-    const std::string raw = typed.substr(first, last - first + 1);
-
     std::vector<std::string> texts;
     for (auto &[t, score] : decoder.beam(pieces.back())) texts.push_back(prefix + t);
+    // A phrase with numbers in it (mean 5 nak): the top result again with Khmer digits, right after it.
+    texts.insert(texts.begin() + 1, khmerDigits(texts.front()));
     texts.push_back(raw);
     // Beams often differ only in where a space goes; keep the first of each.
     std::vector<std::string> out, seen;
@@ -265,8 +284,8 @@ std::vector<std::string> convert(SamdeiDecoder &decoder, const std::string &type
         if (std::find(seen.begin(), seen.end(), key) != seen.end()) continue;
         seen.push_back(key);
         out.push_back(t);
-        if (out.size() == maxCandidates) break;
     }
+    if (out.size() > maxCandidates) out.erase(out.begin() + maxCandidates - 1, out.end() - 1); // keep raw last
     return out;
 }
 

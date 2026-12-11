@@ -1,0 +1,24 @@
+# Builds from this checkout:  cd linux/arch && makepkg -si
+pkgname=fcitx5-khmer-roman
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Type romanized Khmer, get Khmer script: fcitx5 input method using the samdei-type-mini model, offline"
+arch=(x86_64 aarch64)
+url="https://github.com/itspineapple/khmer-roman-ime"
+license=(Apache-2.0)
+depends=(fcitx5 onnxruntime)
+makedepends=(cmake)
+
+build() {
+  cmake -S "$startdir/../.." -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
+  cmake --build build
+}
+
+check() {
+  ctest --test-dir build --output-on-failure
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,5 @@
+build/
+linux/arch/src/
+linux/arch/pkg/
+linux/arch/*.pkg.tar.zst
+.idea/
